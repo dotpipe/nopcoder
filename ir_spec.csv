@@ -1,0 +1,15 @@
+opcode,description,arg1,arg2,arg3
+LOAD,load value into register,REG,VALUE,
+STORE,store register to memory,REG,ADDR,
+MOVE,copy register to register,REG1,REG2,
+ADD,add registers,REG1,REG2,DEST
+SUB,subtract registers,REG1,REG2,DEST
+MUL,multiply registers,REG1,REG2,DEST
+DIV,divide registers,REG1,REG2,DEST
+CMP,compare registers,REG1,REG2,FLAG
+JMP,unconditional jump,LABEL,,
+JZ,jump if zero flag set,LABEL,,
+JNZ,jump if zero flag not set,LABEL,,
+SET,set register to constant,REG,VALUE,
+NOOP,no operation,,,,
+HALT,stop execution,,,

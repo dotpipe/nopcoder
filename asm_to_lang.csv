@@ -1,0 +1,15 @@
+language,opcode,translation
+python,LOAD,A = VALUE
+python,ADD,DEST = REG1 + REG2
+python,CMP,FLAG = (REG1 == REG2)
+python,JZ,if FLAG == 0: goto LABEL
+
+javascript,LOAD,let A = VALUE
+javascript,ADD,DEST = REG1 + REG2
+javascript,CMP,let FLAG = (REG1 === REG2)
+javascript,JZ,if (!FLAG) goto LABEL
+
+c,LOAD,int A = VALUE;
+c,ADD,DEST = REG1 + REG2;
+c,CMP,int FLAG = REG1 == REG2;
+c,JZ,if (FLAG == 0) goto LABEL;

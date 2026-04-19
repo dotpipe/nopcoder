@@ -1,0 +1,20 @@
+{
+  "llm": {
+    "gpt": {
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "api_key": "KEY"
+    },
+    "local": {
+      "provider": "local",
+      "model": "llama3",
+      "base_url": "http://localhost:11434/api/generate"
+    }
+  },
+
+  "agents": [
+    { "name": "Analyst", "llm": "gpt", "mode": "honest" },
+    { "name": "Adversary", "llm": "local", "mode": "adversarial" },
+    { "name": "Synthesizer", "llm": "gpt", "mode": "honest" }
+  ]
+}

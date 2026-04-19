@@ -1,0 +1,46 @@
+import hashlib
+
+
+class FailureCluster:
+    """
+    Groups similar failures into clusters (bug families).
+    """
+
+    def __init__(self):
+        # cluster_id -> list of signatures
+        self.clusters = {}
+
+    # =====================================================
+    # CREATE SIGNATURE
+    # =====================================================
+    def signature(self, error_log):
+        if not error_log:
+            return "no_error"
+
+        cleaned = error_log.strip().lower()
+
+        # lightweight normalization
+        return hashlib.md5(cleaned.encode()).hexdigest()[:10]
+
+    # =====================================================
+    # ASSIGN TO CLUSTER
+    # =====================================================
+    def assign(self, error_log):
+
+        sig = self.signature(error_log)
+
+        for cluster_id, members in self.clusters.items():
+            if sig in members:
+                return cluster_id
+
+        # new cluster
+        self.clusters[sig] = [sig]
+        return sig
+
+    # =====================================================
+    # GET SIMILAR CLUSTERS
+    # =====================================================
+    def similar(self, error_log):
+        sig = self.signature(error_log)
+
+        return self.clusters.get(sig, [])
