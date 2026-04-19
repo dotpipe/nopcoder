@@ -1,12 +1,10 @@
 import requests
+import time
+from ollama_client import OllamaClient
 
-
-# =========================================================
-# SINGLE MODEL WRAPPER
-# =========================================================
 class LLM:
     """
-    Wrapper for a single LLM backend.
+    Wrapper for a single LLM backend with fault tolerance.
     """
 
     def __init__(self, config):
@@ -14,32 +12,45 @@ class LLM:
         self.model = config.get("model", "")
         self.api_key = config.get("api_key")
 
-        # local endpoint (Ollama / llama.cpp / custom server)
         self.base_url = config.get(
             "base_url",
             "http://localhost:11434/api/generate"
         )
+
+        self.client = None
+
+        # lazy init for OpenAI
+        if self.provider == "openai":
+            try:
+                from openai import OpenAI
+                self.client = OpenAI(api_key=self.api_key)
+            except Exception:
+                self.client = None
 
     # =====================================================
     # MAIN CALL
     # =====================================================
     def call(self, prompt, system=None, temperature=0.2):
 
-        if self.provider == "openai":
-            return self._openai(prompt, system, temperature)
+        try:
+            if self.provider == "openai":
+                return self._openai(prompt, system, temperature)
 
-        if self.provider == "local":
-            return self._local(prompt)
+            if self.provider == "local":
+                return self._local(prompt)
 
-        raise ValueError(f"Unknown provider: {self.provider}")
+        except Exception as e:
+            return f"[LLM ERROR] {str(e)}"
+
+        return ""
 
     # =====================================================
     # OPENAI BACKEND
     # =====================================================
     def _openai(self, prompt, system, temperature):
-        from openai import OpenAI
 
-        client = OpenAI(api_key=self.api_key)
+        if not self.client:
+            return "[ERROR] OpenAI client not initialized"
 
         messages = []
 
@@ -48,7 +59,7 @@ class LLM:
 
         messages.append({"role": "user", "content": prompt})
 
-        response = client.chat.completions.create(
+        response = self.client.chat.completions.create(
             model=self.model,
             messages=messages,
             temperature=temperature
@@ -57,17 +68,26 @@ class LLM:
         return response.choices[0].message.content.strip()
 
     # =====================================================
-    # LOCAL BACKEND (OLLAMA / LLAMA.CPP)
+    # LOCAL BACKEND
     # =====================================================
     def _local(self, prompt):
-        payload = {
-            "model": self.model,
-            "prompt": prompt,
-            "stream": False
-        }
 
-        r = requests.post(self.base_url, json=payload)
-        return r.json().get("response", "")
+        try:
+            r = requests.post(
+                self.base_url,
+                json={
+                    "model": self.model,
+                    "prompt": prompt,
+                    "stream": False
+                },
+                timeout=30
+            )
+
+            data = r.json()
+            return data.get("response", "")
+
+        except Exception as e:
+            return f"[LOCAL ERROR] {str(e)}"
 
 
 # =========================================================
@@ -75,34 +95,42 @@ class LLM:
 # =========================================================
 class LLMRouter:
     """
-    Holds multiple LLM instances and routes calls by name.
+    Routes calls across multiple models with fallback support.
     """
 
-    def __init__(self, configs: dict):
-        """
-        configs example:
-        {
-            "gpt": {...},
-            "local": {...}
-        }
-        """
-
+    def __init__(self, config):
         self.models = {}
 
-        for name, cfg in configs.items():
-            self.models[name] = LLM(cfg)
+        for name, cfg in config.items():
+            if cfg["provider"] == "ollama":
+                self.models[name] = OllamaClient(cfg["model"])
 
     # =====================================================
-    # CALL A SPECIFIC MODEL
+    # CALL WITH FALLBACK
     # =====================================================
     def call(self, model_name, prompt, system=None):
+
         if model_name not in self.models:
             raise ValueError(f"Unknown model: {model_name}")
 
-        return self.models[model_name].call(prompt, system)
+        result = self.models[model_name].call(prompt, system)
 
+        # fallback if error detected
+        if isinstance(result, str) and result.startswith("["):
+
+            for alt_name, model in self.models.items():
+                if alt_name == model_name:
+                    continue
+
+                alt_result = model.call(prompt, system)
+
+                if alt_result and not alt_result.startswith("["):
+                    return alt_result
+
+        return result
+    
     # =====================================================
-    # LIST AVAILABLE MODELS
+    # LIST MODELS
     # =====================================================
     def available(self):
         return list(self.models.keys())

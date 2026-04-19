@@ -1,72 +1,93 @@
 import subprocess
 import tempfile
 import os
+import shutil
 
 
 class CodeValidator:
-    """
-    Executes generated code safely (limited scope).
-    """
-
     def __init__(self):
-        pass
+        self.timeout = 2
+        self.python_exec = shutil.which("python") or shutil.which("python3")
+        self.node_available = shutil.which("node") is not None
 
     def validate(self, language, code):
+
+        if not code:
+            return self._fail("empty code")
+
         if language == "python":
             return self._run_python(code)
 
         if language == "javascript":
             return self._run_node(code)
 
-        # fallback: static validation only
-        return {"success": False, "error": "no executor"}
+        return self._fail("unsupported")
 
-    # -----------------------------
     def _run_python(self, code):
-        try:
-            with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
-                f.write(code)
-                path = f.name
+        path = None
 
-            result = subprocess.run(
-                ["python", path],
+        try:
+            path = self._write(code, ".py")
+
+            r = subprocess.run(
+                [self.python_exec, path],
                 capture_output=True,
                 text=True,
-                timeout=2
+                timeout=self.timeout
             )
 
-            os.remove(path)
-
-            return {
-                "success": result.returncode == 0,
-                "stdout": result.stdout,
-                "stderr": result.stderr
-            }
+            return self._format(r)
 
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            return self._fail(str(e))
 
-    # -----------------------------
+        finally:
+            self._clean(path)
+
     def _run_node(self, code):
-        try:
-            with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-                f.write(code)
-                path = f.name
+        if not self.node_available:
+            return self._fail("node missing")
 
-            result = subprocess.run(
+        path = None
+
+        try:
+            path = self._write(code, ".js")
+
+            r = subprocess.run(
                 ["node", path],
                 capture_output=True,
                 text=True,
-                timeout=2
+                timeout=self.timeout
             )
 
-            os.remove(path)
-
-            return {
-                "success": result.returncode == 0,
-                "stdout": result.stdout,
-                "stderr": result.stderr
-            }
+            return self._format(r)
 
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            return self._fail(str(e))
+
+        finally:
+            self._clean(path)
+
+    def _write(self, code, ext):
+        f = tempfile.NamedTemporaryFile("w", suffix=ext, delete=False)
+        f.write(code)
+        f.close()
+        return f.name
+
+    def _clean(self, path):
+        if path and os.path.exists(path):
+            try:
+                os.remove(path)
+            except:
+                pass
+
+    def _format(self, r):
+        return {
+            "success": r.returncode == 0,
+            "stdout": r.stdout,
+            "stderr": r.stderr,
+            "returncode": r.returncode
+        }
+
+    def _fail(self, msg):
+        return {"success": False, "stderr": msg, "returncode": -1}

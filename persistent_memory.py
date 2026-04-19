@@ -15,6 +15,10 @@ class PersistentMemory:
     def __init__(self, path="memory_store.json"):
         self.path = path
         self.data = self._load()
+        self.data.setdefault("sessions", {})
+        self.data.setdefault("evolution", {})
+        self.data.setdefault("opcodes", {})
+        self.data.setdefault("roles", {})
 
     # =====================================================
     # LOAD / SAVE

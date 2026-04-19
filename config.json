@@ -1,20 +1,29 @@
 {
-  "llm": {
-    "gpt": {
-      "provider": "openai",
-      "model": "gpt-4o-mini",
-      "api_key": "KEY"
+    "llm": {
+        "code": {
+            "provider": "ollama",
+            "model": "codegemma:7b"
+        },
+        "chat": {
+            "provider": "ollama",
+            "model": "llama3"
+        }
     },
-    "local": {
-      "provider": "local",
-      "model": "llama3",
-      "base_url": "http://localhost:11434/api/generate"
-    }
-  },
-
-  "agents": [
-    { "name": "Analyst", "llm": "gpt", "mode": "honest" },
-    { "name": "Adversary", "llm": "local", "mode": "adversarial" },
-    { "name": "Synthesizer", "llm": "gpt", "mode": "honest" }
-  ]
+    "agents": [
+        {
+            "name": "Analyst",
+            "llm": "gpt",
+            "mode": "honest"
+        },
+        {
+            "name": "Adversary",
+            "llm": "local",
+            "mode": "adversarial"
+        },
+        {
+            "name": "Synthesizer",
+            "llm": "gpt",
+            "mode": "honest"
+        }
+    ]
 }

@@ -1,206 +1,286 @@
+# =========================================================
+# CONTROLLER.PY — FULL SYSTEM ORCHESTRATION LAYER (FIXED)
+# =========================================================
+
+# ----------------------------
+# CORE IMPORTS
+# ----------------------------
+from llm_society_controller import LLMSocietyController
+from cognitive_stack import CognitiveStack
+from world_model import WorldModel
+from learning_world_model import LearningWorldModel
+from goal_system import GoalSystem
+
+from scene_graph import SceneGraph
+from visual_mapper import VisualMapper
+from game_compiler import GameCompiler
+
+from perception_encoder import PerceptionEncoder
+from feedback_loop import FeedbackLoop
+from live_sync import LiveSync
+
+from abstraction_engine import AbstractionEngine
+from experience_buffer import ExperienceBuffer
+from strategy_router import StrategyRouter
+from cultural_layer import CulturalLayer
+
+from meta_learning_engine import MetaLearningEngine
+from learning_feedback_router import LearningFeedbackRouter
+
+from agent_identity import AgentIdentity
+from narrative_memory import NarrativeMemory
+
+from self_modifying_core import SelfModifyingCore
+from self_test_harness import SelfTestHarness
+from safe_evolution_gate import SafeEvolutionGate
+from agent_controller import AgentController
+
+# =========================================================
+# CONTROLLER
+# =========================================================
+
 class Controller:
-    """
-    Core cognitive runtime controller:
-    orchestrates agents, debate, IR, opcode evolution,
-    and emergent language generation.
-    """
 
     def __init__(
         self,
         agents,
-        memory,
-        debate_engine,
-        role_manager,
-        llm,
-        ir_compiler,
-        ir_optimizer,
+        llm_models,
+        spatial_world,
+        physics_engine,
         ir_engine,
-        opcode_registry,
-        emergent_language,
-        persistent_memory
+        evaluator,
+        memory
     ):
-        # =====================================================
+
+        # ----------------------------
         # CORE SYSTEMS
-        # =====================================================
+        # ----------------------------
         self.agents = {a.name: a for a in agents}
         self.memory = memory
-        self.debate = debate_engine
-        self.role_manager = role_manager
-        self.llm = llm
+        self.agent_controller = AgentController()
+        # ----------------------------
+        # WORLD SYSTEM
+        # ----------------------------
+        self.spatial_world = spatial_world
+        self.physics = physics_engine
 
-        # =====================================================
-        # IR PIPELINE
-        # =====================================================
-        self.ir_compiler = ir_compiler
-        self.ir_optimizer = ir_optimizer
+        # ----------------------------
+        # IR + EVAL
+        # ----------------------------
         self.ir_engine = ir_engine
+        self.base_evaluator = evaluator
 
-        # =====================================================
-        # EVOLUTION SYSTEMS
-        # =====================================================
-        self.opcode_registry = opcode_registry
-        self.emergent_language = emergent_language
+        # ----------------------------
+        # LLM SOCIETY
+        # ----------------------------
+        self.llm_society = LLMSocietyController(llm_models)
 
-        # =====================================================
-        # PERSISTENCE
-        # =====================================================
-        self.persistent_memory = persistent_memory
+        # ----------------------------
+        # WORLD MODEL
+        # ----------------------------
+        self.world_model = LearningWorldModel()
 
-        # restore previous state
-        self.persistent_memory.restore_agent_state(self.agents)
-        self.persistent_memory.restore_opcodes(self.opcode_registry)
-        self.persistent_memory.restore_role_graph(self.role_manager)
+        # ----------------------------
+        # GOALS
+        # ----------------------------
+        self.goal_systems = {
+            a.name: GoalSystem() for a in agents
+        }
 
-        # =====================================================
-        # RUNTIME STATE
-        # =====================================================
-        self.global_step = 0
-        self.session_id = None
+        # ----------------------------
+        # SCENE / VISUAL / GAME
+        # ----------------------------
+        self.scene_graph = SceneGraph()
+        self.visual_mapper = VisualMapper()
+        self.game_compiler = GameCompiler()
 
-    # =========================================================
-    # MAIN CYCLE
-    # =========================================================
-    def run_cycle_live(self, goal, input_text):
+        # ----------------------------
+        # PERCEPTION LOOP
+        # ----------------------------
+        self.encoder = PerceptionEncoder()
+        self.feedback = FeedbackLoop(self.agents)
+        self.live_sync = LiveSync(self, self.encoder, self.feedback)
 
-        # -----------------------------------------------------
-        # SESSION INIT
-        # -----------------------------------------------------
-        if self.session_id is None:
-            self.session_id = self.persistent_memory.new_session(goal)
+        # ----------------------------
+        # LEARNING SYSTEMS
+        # ----------------------------
+        self.experience_buffer = ExperienceBuffer()
 
-        snapshot = self.memory.snapshot()
+        self.meta_engine = MetaLearningEngine()
+        self.abstraction_engine = AbstractionEngine(meta_engine=self.meta_engine)
 
-        # -----------------------------------------------------
-        # ROLE ASSIGNMENT
-        # -----------------------------------------------------
-        roles = self.role_manager.assign_roles(self.agents.values())
+        self.strategy_router = StrategyRouter(self.abstraction_engine)
+        self.cultural_layer = CulturalLayer()
 
-        # -----------------------------------------------------
-        # DEBATE PHASE
-        # -----------------------------------------------------
-        debate_result = self.debate.run(
-            self.agents.values(),
-            goal,
-            task_type="reasoning"
+        self.meta_feedback = LearningFeedbackRouter(self.meta_engine)
+
+        # ----------------------------
+        # IDENTITY SYSTEM
+        # ----------------------------
+        self.narrative_memory = NarrativeMemory()
+
+        for a in self.agents.values():
+            a.identity = AgentIdentity(a.name)
+
+        # ----------------------------
+        # SELF-MODIFICATION (FIXED)
+        # ----------------------------
+
+        self.test_harness = SelfTestHarness()
+        self.safety_gate = SafeEvolutionGate(self, self.test_harness)
+
+        self.self_mod_core = SelfModifyingCore(
+            self,
+            self.test_harness,
+            self.safety_gate
         )
 
-        scores = self.debate.score(debate_result)
-        winner = self.debate.winner(scores)
+        # ----------------------------
+        # STEP COUNTER
+        # ----------------------------
+        self.global_step = 0
 
-        # -----------------------------------------------------
-        # IR GENERATION PER AGENT
-        # -----------------------------------------------------
-        programs = {}
-        optimized = {}
-        traces = {}
+    def run_agent_decision(self, agent, perception):
+
+        goals = self.goal_systems[agent.name].get_goals()
+
+        if "restore_energy" in goals:
+            if perception.get("energy", 1.0) < 0.5:
+                return "move"
+
+        if "explore_environment" in goals:
+            return "explore"
+
+        return "idle"
+    
+    # =========================================================
+    # MAIN LOOP
+    # =========================================================
+
+    def run_cycle_live(self, goal, input_text):
+
+        # ----------------------------
+        # WORLD + RENDER LOOP
+        # ----------------------------
+        render_output = self.live_sync.tick()
+        world_state = self.spatial_world.snapshot()
+
+        # ----------------------------
+        # UPDATE GOALS
+        # ----------------------------
+        for name, agent in self.agents.items():
+
+            self.goal_systems[name].update(
+                world_state,
+                agent.state
+            )
+
+        # ----------------------------
+        # AGENT LOOP
+        # ----------------------------
+        results = {}
 
         for name, agent in self.agents.items():
 
-            role = roles[name]
+            goals = self.goal_systems[name].get_goals()
+            perception = agent.state.get("perception", {})
+
+            strategy = self.strategy_router.select(perception)
+
+            team = self.llm_society.form_team("reasoning")
 
             prompt = f"""
 Goal: {goal}
-Input: {input_text}
-Role: {role}
-Debate context: {debate_result['outputs'].get(name, {}).get('response','')}
+Agent Goals: {goals}
+Strategy: {strategy}
+Perception: {perception}
 """
 
-            ir_program = self.ir_compiler.compile(
-                agent,
-                goal,
-                snapshot,
-                prompt,
-                role
-            )
-
-            optimized_program = self.ir_optimizer.optimize(ir_program)
-
-            programs[name] = optimized_program
-
-            traces[name] = [
-                f"{p['opcode']} {p.get('arg1','')}"
-                for p in optimized_program[:6]
-            ]
-
-        # -----------------------------------------------------
-        # EXECUTION
-        # -----------------------------------------------------
-        execution_results = {}
-
-        for name, program in programs.items():
+            outputs = [m.generate(prompt) for m in team]
+            program = max(outputs, key=len)
 
             self.ir_engine.load_program(program)
             self.ir_engine.run()
 
-            result = self.evaluate_execution(self.ir_engine)
+            result = self.base_evaluator.evaluate(self.ir_engine)
 
-            execution_results[name] = result
+            results[name] = result
 
-            # update model routing learning
-            for agent in self.agents.values():
-                if agent.name == name:
-                    agent.model_router.update(
-                        agent.model_router.select("ir_generation",
-                        list(agent.llm_router.models.keys())),
-                        "ir_generation",
-                        result["score"]
-                    )
+            # ----------------------------
+            # EXPERIENCE
+            # ----------------------------
+            self.experience_buffer.add(
+                perception,
+                program,
+                result,
+                world_state
+            )
 
-        # -----------------------------------------------------
-        # OPCODE EVOLUTION
-        # -----------------------------------------------------
-        for program in programs.values():
-            self.opcode_registry.observe(program)
-            self.emergent_language.observe(program)
+            # ----------------------------
+            # IDENTITY
+            # ----------------------------
+            event = {
+                "action": program,
+                "reward": result,
+                "importance": abs(result)
+            }
 
-        # -----------------------------------------------------
-        # ROLE GRAPH UPDATE
-        # -----------------------------------------------------
-        self.role_manager.update_graph(roles)
+            agent.identity.update(event)
 
-        # -----------------------------------------------------
-        # PERSISTENCE
-        # -----------------------------------------------------
-        self.persistent_memory.store_agent_state(self.agents)
-        self.persistent_memory.store_opcodes(self.opcode_registry)
-        self.persistent_memory.store_role_graph(self.role_manager)
+            self.narrative_memory.store(
+                name,
+                agent.identity.narrative
+            )
 
-        self.persistent_memory.log_step(self.session_id, {
-            "step": self.global_step,
-            "winner": winner,
-            "scores": scores
-        })
+        # ----------------------------
+        # ABSTRACTION
+        # ----------------------------
+        self.abstraction_engine.ingest(
+            self.experience_buffer.sample()
+        )
 
+        # ----------------------------
+        # CULTURE
+        # ----------------------------
+        self.cultural_layer.update(
+            self.abstraction_engine.get_strategies()
+        )
+
+        # ----------------------------
+        # META LEARNING
+        # ----------------------------
+        avg_reward = sum(results.values()) / max(1, len(results))
+
+        reward = avg_reward  # or per-agent reward
+
+        strategy = self.strategy_router.select(perception)
+
+        strategy_id = strategy.get("id")
+
+        if strategy_id:
+            self.abstraction_engine.reinforce(strategy_id, reward)
+            
+        self.meta_feedback.update(
+            "abstraction",
+            avg_reward
+        )
+
+        # ----------------------------
+        # SELF-MODIFICATION
+        # ----------------------------
+        self.self_mod_core.apply_best()
+
+        # ----------------------------
+        # STEP ADVANCE
+        # ----------------------------
         self.global_step += 1
 
-        # -----------------------------------------------------
-        # UI STATE (NCURSES FEED)
-        # -----------------------------------------------------
+        # ----------------------------
+        # OUTPUT
+        # ----------------------------
         return {
-            "roles": roles,
-            "winner": winner,
-            "scores": scores,
-            "programs": programs,
-            "traces": traces,
-            "execution": execution_results,
-            "opcodes": getattr(self.opcode_registry, "best_map", {}),
-            "emergent_functions": self.emergent_language.macro_opcodes
-        }
-
-    # =========================================================
-    # EXECUTION SCORING
-    # =========================================================
-    def evaluate_execution(self, cpu):
-        score = 0
-
-        score += len(cpu.registers) * 0.5
-        score += 2 if cpu.pc > 0 else 0
-
-        if cpu.flags.get("Z"):
-            score += 1
-
-        return {
-            "score": score,
-            "registers": cpu.registers,
-            "flags": cpu.flags
+            "render": render_output,
+            "results": results,
+            "world": world_state,
+            "step": self.global_step
         }

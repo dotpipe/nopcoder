@@ -1,80 +1,78 @@
+import random
+
+
 class OpcodeLearningLoop:
     def __init__(self, llm, validator, scorer):
         self.llm = llm
         self.validator = validator
         self.scorer = scorer
 
-        # best known implementations
-        self.memory = {}  # (opcode, lang) -> best_code
+        self.memory = {}
+        self.MIN_SCORE = 3.0
+        self.MAX_REPAIR = 2
 
-    # -----------------------------
     def process(self, opcode, language):
-        best_code = self.memory.get((opcode, language))
 
-        # 1. generate initial code
-        code = self._generate(opcode, language, best_code)
+        key = (opcode, language)
+        best = self.memory.get(key)
+        hint = best["code"] if best else None
 
-        # 2. validate
-        result = self.validator.validate(language, code)
-
-        # 3. score
-        score = self.scorer.score(result, code)
-
-        # 4. repair loop if bad
-        if score < 5:
-            code = self._repair(opcode, language, code, result)
+        try:
+            code = self._generate(opcode, language, hint)
 
             result = self.validator.validate(language, code)
             score = self.scorer.score(result, code)
 
-        # 5. store best
-        self._update_memory(opcode, language, code, score)
+            score = self._sanitize(score)
 
-        return code, score
+            tries = 0
 
-    # -----------------------------
+            while score < self.MIN_SCORE and tries < self.MAX_REPAIR:
+                code = self._repair(opcode, language, code, result)
+
+                result = self.validator.validate(language, code)
+                score = self.scorer.score(result, code)
+
+                score = self._sanitize(score)
+                tries += 1
+
+            self._update_memory(opcode, language, code, score)
+
+            return code, score
+
+        except Exception:
+            return hint or "", 0.0
+
     def _generate(self, opcode, language, hint):
         prompt = f"""
-Generate correct implementation.
-
 OPCODE: {opcode}
 LANGUAGE: {language}
 
 RULES:
-- idiomatic code only
-- must execute correctly
+- idiomatic
+- executable
 - no explanation
-
-{f"REFERENCE: {hint}" if hint else ""}
 """
+
+        if hint:
+            prompt += f"\nREFERENCE:\n{hint}\n"
 
         return self.llm.call(prompt)
 
-    # -----------------------------
     def _repair(self, opcode, language, code, error):
-        prompt = f"""
-Fix this code.
+        return self.llm.call(f"Fix:\n{code}\nError:\n{error}")
 
-OPCODE: {opcode}
-LANGUAGE: {language}
-
-BROKEN CODE:
-{code}
-
-ERROR:
-{error}
-
-Return ONLY corrected code.
-"""
-
-        return self.llm.call(prompt)
-
-    # -----------------------------
     def _update_memory(self, opcode, language, code, score):
         key = (opcode, language)
 
-        if key not in self.memory or score > self.memory[key].get("score", -999):
-            self.memory[key] = {
-                "code": code,
-                "score": score
-            }
+        if key not in self.memory or score > self.memory[key]["score"]:
+            self.memory[key] = {"code": code, "score": score}
+
+    def _sanitize(self, score):
+        try:
+            score = float(score)
+            if score != score:
+                return 0.0
+            return max(0.0, min(10.0, score))
+        except:
+            return 0.0

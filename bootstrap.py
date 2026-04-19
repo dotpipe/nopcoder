@@ -1,4 +1,6 @@
 import curses
+import time
+import os
 
 # =========================================================
 # CORE SYSTEM
@@ -48,9 +50,13 @@ from dashboard import SocietyDashboard
 def build_system(config):
 
     # -----------------------------------------------------
-    # LLM ROUTER (multi-model backend)
+    # LLM ROUTER
     # -----------------------------------------------------
     llm_router = LLMRouter(config["llm"])
+
+    gpt_model = llm_router.models.get("gpt")
+    if gpt_model is None:
+        raise ValueError("LLMRouter missing required 'gpt' model")
 
     # -----------------------------------------------------
     # MEMORY
@@ -61,10 +67,12 @@ def build_system(config):
     # ROLE SYSTEM
     # -----------------------------------------------------
     role_manager = RoleManager()
-    memory.restore_role_graph(role_manager)
+
+    if hasattr(memory, "restore_role_graph"):
+        memory.restore_role_graph(role_manager)
 
     # -----------------------------------------------------
-    # MODEL ROUTER (learns best model per task)
+    # MODEL ROUTER
     # -----------------------------------------------------
     model_router = ModelRouter(llm_router)
 
@@ -82,27 +90,28 @@ def build_system(config):
         )
         agents.append(agent)
 
-    memory.restore_agent_state({a.name: a for a in agents})
+    if hasattr(memory, "restore_agent_state"):
+        memory.restore_agent_state({a.name: a for a in agents})
 
     # -----------------------------------------------------
     # IR SYSTEM
     # -----------------------------------------------------
     ir_engine = IREngine()
     ir_optimizer = IROptimizer()
-    ir_compiler = AgentIRCompiler(llm_router.models["gpt"])
+    ir_compiler = AgentIRCompiler(gpt_model)
 
     # -----------------------------------------------------
     # EVOLUTION SYSTEMS
     # -----------------------------------------------------
     opcode_backend = OpcodeBackend(
-        llm=llm_router.models["gpt"],
+        llm=gpt_model,
         persistent_memory=memory
     )
 
     emergent_language = EmergentLanguage()
 
-    # restore opcode memory
-    memory.restore_opcodes(opcode_backend)
+    if hasattr(memory, "restore_opcodes"):
+        memory.restore_opcodes(opcode_backend)
 
     # -----------------------------------------------------
     # DEBATE ENGINE
@@ -110,14 +119,14 @@ def build_system(config):
     debate_engine = DebateEngine(llm_router)
 
     # -----------------------------------------------------
-    # CONTROLLER (CORE BRAIN)
+    # CONTROLLER
     # -----------------------------------------------------
     controller = Controller(
         agents=agents,
         memory=memory,
         debate_engine=debate_engine,
         role_manager=role_manager,
-        llm=llm_router.models["gpt"],  # fallback judge model
+        llm=gpt_model,
         ir_compiler=ir_compiler,
         ir_optimizer=ir_optimizer,
         ir_engine=ir_engine,
@@ -141,28 +150,37 @@ def run_dashboard(controller, goal, input_text):
         curses.curs_set(0)
         stdscr.nodelay(1)
 
+        frame_delay = 0.05  # prevents CPU burn
+
         while True:
+            try:
+                # -------------------------------------------------
+                # RUN COGNITIVE CYCLE
+                # -------------------------------------------------
+                state = controller.run_cycle_live(goal, input_text)
 
-            # -------------------------------------------------
-            # RUN COGNITIVE CYCLE
-            # -------------------------------------------------
-            state = controller.run_cycle_live(goal, input_text)
+                # -------------------------------------------------
+                # RENDER UI
+                # -------------------------------------------------
+                dashboard.draw(stdscr, state)
 
-            # -------------------------------------------------
-            # RENDER UI
-            # -------------------------------------------------
-            dashboard.draw(stdscr, state)
+                # -------------------------------------------------
+                # INPUT
+                # -------------------------------------------------
+                key = stdscr.getch()
 
-            # -------------------------------------------------
-            # INPUT
-            # -------------------------------------------------
-            key = stdscr.getch()
+                if key == ord("q"):
+                    break
 
-            if key == ord("q"):
-                break
+                if key == ord("r"):
+                    controller.global_step = 0
 
-            if key == ord("r"):
-                controller.global_step = 0
+                time.sleep(frame_delay)
+
+            except Exception as e:
+                stdscr.addstr(0, 0, f"ERROR: {str(e)[:200]}")
+                stdscr.refresh()
+                time.sleep(1)
 
     curses.wrapper(loop)
 
@@ -177,7 +195,7 @@ if __name__ == "__main__":
             "gpt": {
                 "provider": "openai",
                 "model": "gpt-4o-mini",
-                "api_key": "YOUR_KEY"
+                "api_key": os.getenv("OPENAI_API_KEY", "")
             },
             "local": {
                 "provider": "local",

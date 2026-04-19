@@ -1,22 +1,26 @@
 class OpcodeScorer:
-    """
-    Scores generated opcode implementations.
-    """
-
     def score(self, validation_result, code):
-        score = 0
 
-        # correctness
+        score = 0.0
+
         if validation_result.get("success"):
-            score += 10
-        else:
-            score -= 5
+            score += 6.0
 
-        # simplicity bonus
-        score += max(0, 5 - len(code) / 50)
+        stderr = validation_result.get("stderr", "")
 
-        # error penalty
-        if validation_result.get("stderr"):
-            score -= 3
+        if stderr:
+            if "SyntaxError" in stderr:
+                score -= 3.0
+            else:
+                score -= 1.0
 
-        return score
+        import math
+        score += max(0.0, 2.0 - math.log(len(code) + 1) / 10)
+
+        if "def " in code:
+            score += 0.5
+
+        if "exec(" in code or "eval(" in code:
+            score -= 2.0
+
+        return max(0.0, min(10.0, score))
