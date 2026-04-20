@@ -53,12 +53,27 @@ def add_chat(msg):
 # NPC SYSTEM
 # =====================================================
 
+NPC_NAMES = [
+    "Lena", "Mira", "Rex", "Kai", "Nova", "Aria", "Juno", "Soren", "Talia", "Ezra",
+    "Mason", "Iris", "Luca", "Nina", "Orin", "Vera", "Silas", "Ari", "Kira", "Dante",
+    "Elena", "Bram", "Zoe", "Jasper", "Lila", "Rowan", "Faye", "Theo", "Sage", "Nico",
+    "Mara", "Axel", "Freya", "Eli", "Cora", "Leo", "Nyx", "Alina", "Hugo", "Mila",
+    "Rune", "Esme", "Jax", "Rhea", "Noel", "Vito", "Lyra", "Ash", "Briar", "Kian",
+    "Selene", "Troy", "Indra", "Pax", "Yara", "Cass", "Orion", "Lennox", "Skye", "Ivo",
+    "Ayla", "Bodhi", "Zara", "Ember", "Dax", "Sienna", "Cai", "Lior", "Riven", "Tove",
+    "Nox", "Eira", "Kael", "Maven", "Rio", "Suri", "Vale", "Nyra", "Quin", "Rey",
+    "Aster", "Zephyr", "Lux", "Onyx", "Elio", "Vega", "Arlo", "Neve", "Cleo", "Jett",
+    "Isla", "Rumi", "Sol", "Atlas", "Wren", "Kade", "Lumi", "Nylo", "Sable", "Evren",
+    "Thorne", "Lark", "Ziven", "Moss", "Aven", "Noa", "Rook", "Vail", "Kova", "Elowen",
+    "Bran", "Ione", "Tal", "Eden", "Rai", "Nerys", "Bex", "Cyra"
+]
+
 def create_npc(rx, ry, i):
 
     random.seed(hash((rx, ry, i)))
 
     return {
-        "name": random.choice(["Lena","Mira","Rex","Kai"]),
+        "name": random.choice(NPC_NAMES),
         "gender": random.choice(["girl","boy"]),
         "x": random.randint(2, 13) * TILE,
         "y": random.randint(2, 13) * TILE,
