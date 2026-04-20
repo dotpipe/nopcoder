@@ -1,71 +1,42 @@
 class SystemRegistry:
-    """
-    Central registry for all system components.
-    Prevents import drift and missing dependencies.
-    """
 
     def __init__(self):
 
-        self.modules = {}
-        self.dependencies = {}
+        self.systems = {}
 
-    # =====================================================
+    # ---------------------------------
     # REGISTER MODULE
-    # =====================================================
-    def register(self, name, module, depends_on=None):
+    # ---------------------------------
+    def add(self, name, module):
 
-        self.modules[name] = module
-        self.dependencies[name] = depends_on or []
+        if isinstance(module, type(__import__("os"))):
+            raise Exception(f"DO NOT REGISTER MODULES, only instances: {name}")
 
-    # =====================================================
+        self.systems[name] = module
+
+    # ---------------------------------
     # GET MODULE
-    # =====================================================
+    # ---------------------------------
     def get(self, name):
 
-        return self.modules.get(name)
+        if name not in self.systems:
+            raise Exception(f"[REGISTRY ERROR] Missing system: {name}")
 
-    # =====================================================
-    # VALIDATE GRAPH
-    # =====================================================
-    def validate(self):
+        return self.systems[name]
 
-        missing = []
+    # ---------------------------------
+    # SAFE ACCESS
+    # ---------------------------------
+    def require(self, name):
 
-        for name, deps in self.dependencies.items():
+        if name not in self.systems:
+            raise Exception(f"Missing system module: {name}")
 
-            for d in deps:
+        return self.systems[name]
 
-                if d not in self.modules:
-                    missing.append((name, d))
+    # ---------------------------------
+    # EXPORT STATE (DEBUGGING)
+    # ---------------------------------
+    def snapshot(self):
 
-        return {
-            "valid": len(missing) == 0,
-            "missing": missing
-        }
-
-    # =====================================================
-    # SAFE RESOLVE ORDER (TOPOLOGICAL SORT)
-    # =====================================================
-    def resolve_order(self):
-
-        resolved = []
-        unresolved = set(self.modules.keys())
-
-        while unresolved:
-
-            progress = False
-
-            for mod in list(unresolved):
-
-                deps = self.dependencies.get(mod, [])
-
-                if all(d in resolved for d in deps):
-
-                    resolved.append(mod)
-                    unresolved.remove(mod)
-                    progress = True
-
-            if not progress:
-                raise Exception("Circular dependency detected")
-
-        return resolved
+        return {k: str(v.__class__.__name__) for k, v in self.systems.items()}

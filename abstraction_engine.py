@@ -56,3 +56,13 @@ class AbstractionEngine:
             if rule.get("id") == strategy_id:
 
                 rule["strength"] += reward * 0.1
+
+class MetaEngineMock:
+
+    def extract(self, data):
+
+        return {
+            "rules": {},
+            "entities": [],
+            "confidence": 0.5
+        }
