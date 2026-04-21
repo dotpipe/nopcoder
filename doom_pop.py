@@ -441,8 +441,8 @@ def main():
         update_exit()
 
         render(screen)
-        draw_enemies(screen)
-
+        # draw_enemies(screen)
+        player["hp"] = max(1, player["hp"])
         # 💀 DEATH CONDITION
         if player["hp"] <= 0:
             print("YOU DIED")
